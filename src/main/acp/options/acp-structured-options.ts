@@ -27,6 +27,7 @@ import type {
   AvailableCommand,
   InitializeResponse,
   SessionConfigOption,
+  SessionModeState,
   SessionModelState
 } from '../generated/acp-protocol.generated'
 
@@ -43,6 +44,7 @@ export class AcpStructuredOptions {
   /** As the agent last reported them; replace through `adoptConfigOptions`. */
   configOptions: SessionConfigOption[] = []
   private models: SessionModelState | null = null
+  private modes: SessionModeState | null = null
   private commands: AgentSessionSlashCommand[] | undefined
   private reportedCommands: readonly AvailableCommand[] | undefined
   private isBuiltin: ReturnType<NonNullable<AcpDialect['builtinCommands']>> = () => false
@@ -101,11 +103,13 @@ export class AcpStructuredOptions {
     response: {
       configOptions?: SessionConfigOption[] | null
       models?: SessionModelState | null
+      modes?: SessionModeState | null
     },
     origin: 'new' | 'loaded' = 'loaded'
   ): void {
     this.configOptions = response.configOptions ?? []
     this.models = response.models ?? null
+    this.modes = this.dialect.permissionSessionModes ? (response.modes ?? null) : null
     this.resolvesConfig = origin === 'new'
     this.appliedInput.clear()
     this.unobservedCurrent.clear()
@@ -176,6 +180,9 @@ export class AcpStructuredOptions {
   }
 
   adoptCurrentMode(modeId: string): void {
+    if (this.modes) {
+      this.modes = { ...this.modes, currentModeId: modeId }
+    }
     this.configOptions = acpWithCurrentMode(this.configOptions, modeId) ?? this.configOptions
   }
 
@@ -304,7 +311,7 @@ export class AcpStructuredOptions {
     if (!values) {
       return this.applied.get('permissionMode') ?? null
     }
-    const current = this.select(this.permissionCategory())?.currentValue
+    const current = this.currentPermissionMode()
     return current
       ? (Object.entries(values).find(([, value]) => value === current)?.[0] ?? null)
       : null
@@ -315,10 +322,19 @@ export class AcpStructuredOptions {
 
   private permissionCategory = (): string => this.dialect.permissionConfig?.category ?? 'mode'
 
+  currentPermissionMode = (): string | undefined =>
+    this.dialect.permissionSessionModes
+      ? this.modes?.currentModeId
+      : this.select(this.permissionCategory())?.currentValue
+
+  offersPermissionSessionMode = (id: string): boolean =>
+    this.modes?.availableModes.some((mode) => mode.id === id) === true
+
   permissionConfigId = (): string =>
     this.select(this.permissionCategory())?.id ?? this.dialect.permissionConfig?.defaultId ?? 'mode'
 
   hasPermissionConfigOption = (): boolean =>
+    this.modes !== null ||
     this.select(this.permissionCategory()) !== null ||
     this.idSelect(this.dialect.permissionConfig?.defaultId) !== null
 

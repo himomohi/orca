@@ -91,6 +91,7 @@ export function structuredChatNamingDeps(
           'cline',
           'devin',
           'codebuddy',
+          'command-code',
           'dsh'
         ].includes(record.provider)
       ) {

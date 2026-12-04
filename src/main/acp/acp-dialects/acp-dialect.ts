@@ -196,6 +196,8 @@ export type AcpDialect = {
   sessionSteering?: (initialized: InitializeResponse) => boolean
   /** Dedicated permission config selector when separate from `mode` (e.g. Copilot's `permissions`/`allow_all`). */
   permissionConfig?: { readonly category: string; readonly defaultId: string }
+  /** Permission modes use the session's separate `modes` and `session/set_mode` API. */
+  permissionSessionModes?: true
   /** Effort replaces part of the native composite model selection. */
   effortChangesModel?: true
   /** Model listing switches models on demand to learn model-specific effort menus. */

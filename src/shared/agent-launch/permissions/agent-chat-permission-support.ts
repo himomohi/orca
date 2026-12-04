@@ -54,6 +54,7 @@ export const NATIVE_CHAT_AGENTS = [
   'cline',
   'devin',
   'codebuddy',
+  'command-code',
   'dsh'
 ] as const
 
@@ -92,6 +93,8 @@ const AGENT_CHAT_PERMISSION_MODES_BY_AGENT: Record<
   devin: CLAUDE_CHAT_PERMISSION_MODES,
   // CodeBuddy's own modes, as Claude Code's: Accept Edits, and Auto has a model review each action.
   codebuddy: CLAUDE_CHAT_PERMISSION_MODES,
+  // Command Code's dont-ask denies unapproved calls, so it cannot review them for the user.
+  'command-code': EDIT_ACCEPTING_CHAT_PERMISSION_MODES,
   dsh: ACP_CHAT_PERMISSION_MODES
 }
 

@@ -222,9 +222,14 @@ export class AcpSessionRuntime {
     return this.peer.notify('session/cancel', params)
   }
 
-  async setMode(modeId: string, meta?: Meta): Promise<SetSessionModeResponse> {
+  async setMode(
+    modeId: string,
+    meta?: Meta,
+    received?: () => void,
+    timeoutMs: number | null = null
+  ): Promise<SetSessionModeResponse> {
     const params: SetSessionModeRequest = { sessionId: this.sessionId(), modeId, ...withMeta(meta) }
-    return this.call('session/set_mode', params, SetSessionModeResponseSchema)
+    return this.call('session/set_mode', params, SetSessionModeResponseSchema, received, timeoutMs)
   }
 
   requestExtension(method: string, params: unknown, timeoutMs = 30_000): Promise<unknown> {

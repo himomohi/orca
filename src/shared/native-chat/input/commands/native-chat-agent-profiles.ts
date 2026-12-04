@@ -135,6 +135,8 @@ const NATIVE_CHAT_AGENT_PROFILES: Record<NativeChatAgent, NativeChatAgentProfile
     skillPrefix: '/',
     skillSourceOwner: 'codebuddy'
   },
+  // Command Code advertises its loaded skills and custom commands when the session opens.
+  'command-code': null,
   // DSH ACP exposes no slash command protocol; prompts go directly to the model.
   dsh: null
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { isBotAgent } from '../../shared/bot-types'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { ACP_LAUNCH_SPECS } from '../acp/launch/acp-launch-registry'
 import { acpStructuredAgentDefinition } from '../acp/session/acp-structured-agent-definitions'
@@ -15,7 +16,9 @@ describe('standing instructions on every start', () => {
         CLAUDE_STRUCTURED_AGENT,
         CODEX_STRUCTURED_AGENT,
         PI_RPC_AGENT,
-        ...ACP_LAUNCH_SPECS.map(acpStructuredAgentDefinition)
+        ...ACP_LAUNCH_SPECS.filter((spec) => isBotAgent(spec.agent)).map(
+          acpStructuredAgentDefinition
+        )
       ].map((definition) => [definition.agent, definition.instructionsEachStart])
     )
     expect(declared).toEqual({

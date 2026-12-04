@@ -15,6 +15,8 @@ import type { AcpStructuredSession } from '../session/acp-structured-session-con
 import { AcpAgentError } from '../transport/acp-errors'
 import type { AcpStructuredTurns } from '../turns/acp-structured-turns'
 
+import { writeAcpPermissionMode } from './acp-permission-mode-write'
+
 export type LivePermissionSession = Pick<
   AcpStructuredSession,
   'spec' | 'connection' | 'options' | 'permissionModes' | 'permission' | 'launchArgsGrantFullAccess'
@@ -128,7 +130,7 @@ export function syncDeferredAcpCommandPermission(
 /** Applies the chat's permission mode during session handshake; returns a mode deferred on busy. */
 export async function applyAcpHandshakePermissionMode(input: {
   child: Pick<LivePermissionSession, 'spec' | 'permissionModes' | 'permission' | 'options'>
-  connection: Pick<LivePermissionSession['connection'], 'kept' | 'setConfigOption'>
+  connection: Pick<LivePermissionSession['connection'], 'kept' | 'setConfigOption' | 'setMode'>
   options: LivePermissionSession['options']
   agentName: string
   reopen: boolean
@@ -161,24 +163,15 @@ export async function applyAcpHandshakePermissionMode(input: {
   if (mode.checkAutoOffered && wanted === 'auto') {
     assertAutoPermissionOffered(options.configOptions, configId, requested, agentName)
   }
-  const current = (configOptions: typeof options.configOptions) =>
-    configOptions.find((option) => option.id === configId)?.currentValue
+  const current = options.dialect.permissionSessionModes
+    ? options.currentPermissionMode()
+    : options.configOptions.find((option) => option.id === configId)?.currentValue
   // A reopen already enforcing the mode needs no write, which an agent mid-turn can refuse.
-  if (
-    reopen &&
-    mode.reopenReportsEnforcedMode === true &&
-    current(options.configOptions) === requested
-  ) {
+  if (reopen && mode.reopenReportsEnforcedMode === true && current === requested) {
     return undefined
   }
   try {
-    await connection.setConfigOption(configId, requested, undefined, ({ configOptions }) => {
-      assertStarting()
-      if (current(configOptions) !== requested) {
-        throw new Error('Permission mode could not be confirmed')
-      }
-      options.adoptConfigOptions(configOptions)
-    })
+    await writeAcpPermissionMode(connection, options, requested, { assertStarting })
   } catch (error) {
     assertStarting()
     if (
@@ -303,30 +296,20 @@ async function writeAcpSessionMode(
     applyConfirmedCommandPermission(session, mode, expectedVersion)
     return
   }
-  const configId = session.options.permissionConfigId()
-  // Not the shared option writer: its revision would supersede a send's model or effort write.
-  const reply = await session.connection
-    .setConfigOption(configId, value, undefined, undefined, timeoutMs)
-    .catch((error: unknown) => {
-      // Only the agent's refusal proves the mode held; otherwise the next send restarts the agent.
-      if (!(error instanceof AcpAgentError)) {
-        unansweredModes.add(session)
-        if (session.permission === 'full-access') {
-          session.permission = 'ask'
-        }
-      } else if (session.connection.kept && !isAcpPermissionModeBusy(session, error)) {
-        refusedModes.add(session)
+  // A permission pick must not supersede a send's model or effort write.
+  try {
+    await writeAcpPermissionMode(session.connection, session.options, value, { timeoutMs })
+  } catch (error) {
+    // Only the agent's refusal proves the mode held; otherwise the next send restarts the agent.
+    if (!(error instanceof AcpAgentError)) {
+      unansweredModes.add(session)
+      if (session.permission === 'full-access') {
+        session.permission = 'ask'
       }
-      throw error
-    })
-  if (reply.configOptions.find((option) => option.id === configId)?.currentValue !== value) {
-    // Do not treat the prior cached mode as proof when the reply omits or disagrees with the mode.
-    unansweredModes.add(session)
-    if (session.permission === 'full-access') {
-      session.permission = 'ask'
+    } else if (session.connection.kept && !isAcpPermissionModeBusy(session, error)) {
+      refusedModes.add(session)
     }
-    throw new Error('Permission mode could not be confirmed')
+    throw error
   }
-  session.options.adoptConfigOptions(reply.configOptions)
   applyConfirmedCommandPermission(session, mode, expectedVersion)
 }
